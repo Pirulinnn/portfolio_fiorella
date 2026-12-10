@@ -51,7 +51,7 @@ export function Preloader() {
     <div
       ref={overlayRef}
       aria-label="Pantalla de carga"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#160213] px-6"
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-[#160213] px-6"
       style={{ clipPath: "inset(0% 0% 0% 0%)" }}
     >
       <div
@@ -61,7 +61,7 @@ export function Preloader() {
         <AnimatedBrandLogo
           mode="preloader"
           onComplete={handleLogoDrawn}
-          className="w-[240px] sm:w-[330px]"
+          className="w-[min(70vw,330px)]"
         />
         <p className="mt-4 text-[11px] font-medium tracking-[0.38em] text-[#F0CA63]/80 uppercase">
           Estrategia &amp; Contenido

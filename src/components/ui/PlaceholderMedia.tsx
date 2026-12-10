@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Film, ImageIcon } from "lucide-react";
-import type { MediaSlot } from "@/data/placeholders";
+import type { MediaSlot } from "@/data/content";
 
 interface PlaceholderMediaProps {
   slot: MediaSlot;

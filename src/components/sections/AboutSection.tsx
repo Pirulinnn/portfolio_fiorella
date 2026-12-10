@@ -1,243 +1,345 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import {
-  BarChart3,
-  Clapperboard,
-  Compass,
-  PenTool,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import React, { useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { gsap, useGSAP } from "@/lib/gsap";
 import {
-  PORTRAIT_PLACEHOLDER,
-  SPECIALTY_PILLS,
-  type SpecialtyPill,
-} from "@/data/placeholders";
-import { PlaceholderMedia } from "@/components/ui/PlaceholderMedia";
-import { MagneticElement } from "@/components/ui/MagneticElement";
-
-const ICON_MAP = {
-  Compass,
-  Clapperboard,
-  Sparkles,
-  Users,
-  PenTool,
-  BarChart3,
-};
+  ABOUT_CONTENT,
+  ABOUT_PORTRAIT_SIZE,
+  ABOUT_PORTRAIT_URL,
+} from "@/data/content";
 
 export function AboutSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
-  const [selectedPill, setSelectedPill] = useState<SpecialtyPill>(
-    SPECIALTY_PILLS[0]
-  );
+  const manifestoRef = useRef<HTMLParagraphElement | null>(null);
+  const portraitFrameRef = useRef<HTMLDivElement | null>(null);
+  const portraitMediaRef = useRef<HTMLDivElement | null>(null);
+  const bioBlockRef = useRef<HTMLDivElement | null>(null);
+  const processListRef = useRef<HTMLDivElement | null>(null);
 
-  const leftPills = SPECIALTY_PILLS.filter((p) => p.side === "left");
-  const rightPills = SPECIALTY_PILLS.filter((p) => p.side === "right");
+  const [imgFailed, setImgFailed] = useState(false);
+
+  const showPhoto = Boolean(ABOUT_PORTRAIT_URL) && !imgFailed;
+
+  // Tokenizar el manifiesto palabra por palabra preservando los acentos caligráficos
+  const manifestoTokens = useMemo(() => {
+    const tokens: { word: string; accent: boolean; key: string }[] = [];
+    ABOUT_CONTENT.manifestoSegments.forEach((segment, segIdx) => {
+      segment.text.split(" ").forEach((word, wordIdx) => {
+        tokens.push({
+          word,
+          accent: Boolean(segment.accent),
+          key: `${segIdx}-${wordIdx}-${word}`,
+        });
+      });
+    });
+    return tokens;
+  }, []);
 
   useGSAP(
     () => {
       const section = sectionRef.current;
       if (!section) return;
 
-      // 1. Entrada enmascarada del titular
-      gsap.from("[data-about-reveal]", {
-        yPercent: 110,
-        opacity: 0,
-        duration: 0.9,
-        stagger: 0.12,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: section,
-          start: "top 78%",
-          once: true,
-        },
-      });
-
-      // 2. Retrato central
-      gsap.from("[data-about-portrait]", {
-        scale: 0.9,
-        opacity: 0,
-        duration: 0.95,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: "[data-about-stage]",
-          start: "top 80%",
-          once: true,
-        },
-      });
-
-      // 3. Despliegue radial de cápsulas desde el centro vinculado al scroll
-      const mm = gsap.matchMedia();
-      mm.add("(min-width: 1024px)", () => {
-        gsap.from("[data-pill-left]", {
-          x: 90,
-          scale: 0.78,
-          opacity: 0,
-          stagger: 0.1,
+      // 1. Etiqueta superior "SOBRE MÍ"
+      gsap.fromTo(
+        "[data-about-eyebrow]",
+        { y: 16, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.7,
           ease: "power3.out",
+          clearProps: "opacity,transform",
           scrollTrigger: {
-            trigger: "[data-about-stage]",
-            start: "top 85%",
-            end: "center 55%",
-            scrub: 0.7,
-          },
-        });
-
-        gsap.from("[data-pill-right]", {
-          x: -90,
-          scale: 0.78,
-          opacity: 0,
-          stagger: 0.1,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: "[data-about-stage]",
-            start: "top 85%",
-            end: "center 55%",
-            scrub: 0.7,
-          },
-        });
-      });
-
-      mm.add("(max-width: 1023px)", () => {
-        gsap.from("[data-pill-mobile]", {
-          y: 26,
-          opacity: 0,
-          stagger: 0.08,
-          duration: 0.6,
-          ease: "power2.out",
-          scrollTrigger: {
-            trigger: "[data-about-stage]",
-            start: "top 82%",
+            trigger: section,
+            start: "top 92%",
             once: true,
           },
-        });
-      });
+        }
+      );
 
-      return () => mm.revert();
+      // 2. Manifiesto tipográfico iluminado progresivamente con scroll (scrub: 0.6)
+      const words = gsap.utils.toArray<HTMLElement>(
+        "[data-manifesto-word]",
+        section
+      );
+      if (words.length > 0 && manifestoRef.current) {
+        gsap.set(words, { opacity: 0.2 });
+        gsap.to(words, {
+          opacity: 1,
+          stagger: 0.08,
+          ease: "none",
+          scrollTrigger: {
+            trigger: manifestoRef.current,
+            start: "top 85%",
+            end: "bottom 42%",
+            scrub: 0.6,
+          },
+        });
+      }
+
+      // 3. Apertura por máscara clipPath del retrato + retroceso suave de escala (1.12 -> 1)
+      if (portraitFrameRef.current) {
+        gsap.fromTo(
+          portraitFrameRef.current,
+          { clipPath: "inset(100% 0% 0% 0%)" },
+          {
+            clipPath: "inset(0% 0% 0% 0%)",
+            duration: 1.1,
+            ease: "power4.out",
+            clearProps: "clipPath",
+            scrollTrigger: {
+              trigger: portraitFrameRef.current,
+              start: "top 90%",
+              once: true,
+            },
+          }
+        );
+      }
+
+      if (portraitMediaRef.current && portraitFrameRef.current) {
+        gsap.fromTo(
+          portraitMediaRef.current,
+          { scale: 1.12 },
+          {
+            scale: 1,
+            duration: 1.25,
+            ease: "power3.out",
+            clearProps: "transform",
+            scrollTrigger: {
+              trigger: portraitFrameRef.current,
+              start: "top 90%",
+              once: true,
+            },
+          }
+        );
+      }
+
+      // 4. Cascada de párrafos biográficos a la derecha
+      if (bioBlockRef.current) {
+        gsap.fromTo(
+          "[data-about-bio]",
+          { y: 24, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.85,
+            stagger: 0.15,
+            ease: "power3.out",
+            clearProps: "opacity,transform",
+            scrollTrigger: {
+              trigger: bioBlockRef.current,
+              start: "top 92%",
+              once: true,
+            },
+          }
+        );
+      }
+
+      // 5. Tira editorial del proceso: líneas divisorias scaleX 0 -> 1 e ítems en cascada
+      // (Se anima el contenido interno para no entrar en conflicto con el hover opacity-35 de la fila)
+      if (processListRef.current) {
+        const lines = gsap.utils.toArray<HTMLElement>(
+          "[data-process-line]",
+          processListRef.current
+        );
+        lines.forEach((line) => {
+          gsap.fromTo(
+            line,
+            { scaleX: 0, transformOrigin: "left center" },
+            {
+              scaleX: 1,
+              duration: 0.85,
+              ease: "power3.inOut",
+              clearProps: "transform",
+              scrollTrigger: {
+                trigger: line,
+                start: "top 96%",
+                once: true,
+              },
+            }
+          );
+        });
+
+        const contents = gsap.utils.toArray<HTMLElement>(
+          "[data-process-content]",
+          processListRef.current
+        );
+        contents.forEach((rowContent) => {
+          gsap.fromTo(
+            rowContent,
+            { y: 24, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.75,
+              ease: "power3.out",
+              clearProps: "opacity,transform",
+              scrollTrigger: {
+                trigger: rowContent,
+                start: "top 94%",
+                once: true,
+              },
+            }
+          );
+        });
+      }
     },
     { scope: sectionRef }
   );
 
-  const renderPill = (pill: SpecialtyPill, attrName: string) => {
-    const Icon = ICON_MAP[pill.iconName];
-    const isActive = selectedPill.id === pill.id;
-
-    return (
-      <div
-        key={pill.id}
-        {...{ [attrName]: "true" }}
-        data-pill-mobile="true"
-        className="flex justify-center lg:block"
-      >
-        <MagneticElement strength={0.22} className="w-full lg:w-auto">
-          <button
-            type="button"
-            onClick={() => setSelectedPill(pill)}
-            onMouseEnter={() => setSelectedPill(pill)}
-            data-cursor="pointer"
-            className={`group flex w-full items-center gap-3.5 rounded-full px-5 py-3.5 text-left transition-all duration-300 lg:min-w-[270px] ${
-              isActive
-                ? "bg-[#57094C] text-white shadow-[0_14px_34px_rgba(87,9,76,0.28)] ring-2 ring-[#F0CA63]"
-                : "bg-[#57094C] text-white/95 shadow-md hover:bg-[#160213]"
-            }`}
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#160213]/40 text-[#F0CA63] transition-transform duration-300 group-hover:scale-110">
-              <Icon className="h-4 w-4" />
-            </span>
-            <span className="text-sm font-semibold tracking-wide">
-              {pill.title}
-            </span>
-          </button>
-        </MagneticElement>
-      </div>
-    );
-  };
-
   return (
     <section
       ref={sectionRef}
-      id="quien-soy"
-      className="relative overflow-hidden bg-white py-24 sm:py-32"
+      id="sobre-mi"
+      className="relative overflow-hidden bg-[#160213] py-24 text-white sm:py-32 lg:py-36"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-8">
-        {/* Cabecera editorial enmascarada */}
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="overflow-hidden">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+        {/* Encabezado editorial limpio (sin numeración) */}
+        <div data-about-eyebrow className="mb-8 sm:mb-12">
+          <span className="inline-block text-xs font-semibold tracking-[0.25em] text-[#F0CA63] uppercase">
+            {ABOUT_CONTENT.eyebrow}
+          </span>
+        </div>
+
+        {/* Bloque de Manifiesto Tipográfico Iluminado (Scroll Scrub) */}
+        <p
+          ref={manifestoRef}
+          className="font-[family-name:var(--font-menu-serif)] max-w-5xl text-[clamp(1.65rem,6.6vw,3rem)] leading-[1.36] font-medium text-white md:leading-[1.2]"
+        >
+          {manifestoTokens.map((token) => (
             <span
-              data-about-reveal
-              className="font-script block text-4xl text-[#57094C] sm:text-5xl"
+              key={token.key}
+              data-manifesto-word
+              className={`mr-[0.26em] inline-block will-change-[opacity] ${
+                token.accent
+                  ? "font-script text-[1.24em] leading-[0.9] font-normal text-[#F0CA63]"
+                  : "text-white"
+              }`}
             >
-              Identidad &amp; Especialidades
+              {token.word}
             </span>
-          </div>
-          <div className="overflow-hidden">
-            <h2
-              data-about-reveal
-              className="font-display mt-1 text-5xl leading-[0.92] tracking-tight text-[#57094C] uppercase sm:text-7xl"
+          ))}
+        </p>
+
+        {/* Composición Asimétrica (Grid 12 columnas en desktop, apilado en móvil) */}
+        <div className="mt-16 grid grid-cols-1 items-start gap-12 md:mt-24 md:grid-cols-12 md:gap-8 lg:gap-12">
+          {/* Columnas 1 a 5: Retrato vertical editorial con resplandor sutil #57094C */}
+          <div className="relative md:col-span-5">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-10 rounded-full opacity-25 blur-[95px]"
+              style={{
+                background:
+                  "radial-gradient(circle, #57094C 0%, rgba(87, 9, 76, 0) 70%)",
+              }}
+            />
+
+            <div
+              ref={portraitFrameRef}
+              className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-[#57094C]/55 bg-[#1F051B] will-change-[clip-path]"
             >
-              QUIÉN SOY YO
-            </h2>
+              <div
+                ref={portraitMediaRef}
+                className="relative h-full w-full will-change-transform"
+              >
+                {showPhoto && ABOUT_PORTRAIT_URL ? (
+                  <>
+                    {/* Iluminación de estudio sutil detrás del recorte PNG */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          "radial-gradient(circle at 50% 35%, rgba(87, 9, 76, 0.55) 0%, rgba(31, 5, 27, 0.92) 62%, #160213 100%)",
+                      }}
+                    />
+                    <Image
+                      src={ABOUT_PORTRAIT_URL}
+                      alt="Retrato editorial de Fiorella Giannotto"
+                      width={ABOUT_PORTRAIT_SIZE.width}
+                      height={ABOUT_PORTRAIT_SIZE.height}
+                      onError={() => setImgFailed(true)}
+                      className="relative z-10 h-full w-full object-cover object-[50%_18%]"
+                    />
+                  </>
+                ) : (
+                  /* Placeholder editorial estilizado si falta la imagen */
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-[#1F051B] p-6 text-center">
+                    <span className="rounded-full border border-[#57094C] bg-[#160213]/80 px-4 py-1.5 text-[11px] font-semibold tracking-[0.24em] text-[#F0CA63] uppercase">
+                      RETRATO EDITORIAL
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="overflow-hidden">
+
+          {/* Columnas 7 a 12: Esencia y presentación oficial */}
+          <div
+            ref={bioBlockRef}
+            className="flex flex-col justify-center space-y-6 md:col-span-6 md:col-start-7 md:mt-16"
+          >
             <p
-              data-about-reveal
-              className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-[#57094C]/80 sm:text-base"
+              data-about-bio
+              className="text-base leading-relaxed text-white/85 sm:text-lg"
             >
-              Community Manager &amp; Estratega de Contenido enfocada en
-              transformar la presencia digital de cada marca en una comunidad
-              cohesiva, estética y rentable.
+              {ABOUT_CONTENT.bioLeadPrefix}
+              <strong className="font-semibold text-white">
+                {ABOUT_CONTENT.bioLeadName}
+              </strong>
+              {ABOUT_CONTENT.bioLeadSuffix}
+            </p>
+
+            <p
+              data-about-bio
+              className="text-base leading-relaxed text-white/78 sm:text-lg"
+            >
+              {ABOUT_CONTENT.bioSecond}
             </p>
           </div>
         </div>
 
-        {/* Composición editorial centrada: 3 cápsulas izq + Retrato + 3 cápsulas der */}
+        {/* Proceso de Trabajo: Tira Editorial sin Cajas (4 filas horizontales) */}
         <div
-          data-about-stage
-          className="relative mt-14 grid grid-cols-1 items-center gap-8 lg:mt-20 lg:grid-cols-[1fr_340px_1fr] lg:gap-10"
+          ref={processListRef}
+          className="group/process mt-20 sm:mt-28 lg:mt-32"
         >
-          {/* Columna izquierda */}
-          <div className="order-2 flex flex-col gap-4 lg:order-1 lg:items-end lg:gap-6">
-            {leftPills.map((pill) => renderPill(pill, "data-pill-left"))}
-          </div>
-
-          {/* Centro: Placeholder retrato recortado con aura rosa */}
-          <div
-            data-about-portrait
-            className="relative order-1 mx-auto w-full max-w-[300px] sm:max-w-[340px] lg:order-2"
-          >
+          {ABOUT_CONTENT.processSteps.map((step) => (
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-6 rounded-full opacity-80 blur-2xl"
-              style={{
-                background:
-                  "radial-gradient(circle, #F7D1E6 0%, rgba(247,209,230,0) 72%)",
-              }}
-            />
-            <div className="relative overflow-hidden rounded-[36px] border border-[#57094C]/15 bg-[#FAF7FA] p-2.5 shadow-[0_24px_64px_rgba(87,9,76,0.12)]">
-              <PlaceholderMedia
-                slot={PORTRAIT_PLACEHOLDER}
-                variant="portrait"
-                className="rounded-[28px]"
+              key={step.id}
+              data-process-row
+              data-cursor="active"
+              className="group/row relative transition-opacity duration-300 md:group-hover/process:[&:not(:hover)]:opacity-35"
+            >
+              {/* Línea divisoria fina 1px trazada de izquierda a derecha */}
+              <div
+                data-process-line
+                aria-hidden="true"
+                className="h-px w-full bg-white/15 transition-colors duration-300 md:group-hover/row:bg-[#F0CA63]"
               />
+
+              <div
+                data-process-content
+                className="flex flex-col gap-2.5 py-7 sm:py-8 md:grid md:grid-cols-12 md:items-baseline md:gap-8"
+              >
+                <h3 className="font-display min-w-0 text-2xl tracking-[0.04em] break-words text-white uppercase transition-all duration-300 md:col-span-4 md:text-3xl md:group-hover/row:translate-x-[12px] md:group-hover/row:text-[#F0CA63]">
+                  {step.title}
+                </h3>
+                <p className="min-w-0 text-sm leading-relaxed break-words text-white/75 transition-colors duration-300 sm:text-base md:col-span-8 md:group-hover/row:text-white/95">
+                  {step.description}
+                </p>
+              </div>
             </div>
-          </div>
+          ))}
 
-          {/* Columna derecha */}
-          <div className="order-3 flex flex-col gap-4 lg:items-start lg:gap-6">
-            {rightPills.map((pill) => renderPill(pill, "data-pill-right"))}
-          </div>
-        </div>
-
-        {/* Nota interactiva de la especialidad activa */}
-        <div className="mx-auto mt-10 max-w-2xl rounded-2xl border border-[#57094C]/12 bg-[#FAF7FA] px-6 py-4 text-center">
-          <span className="inline-block rounded-full bg-[#F0CA63] px-3 py-0.5 text-[10px] font-bold tracking-[0.2em] text-[#57094C] uppercase">
-            {selectedPill.title}
-          </span>
-          <p className="mt-2 text-sm font-medium text-[#57094C]/85">
-            {selectedPill.shortNote}
-          </p>
+          {/* Línea divisoria inferior de cierre */}
+          <div
+            data-process-line
+            aria-hidden="true"
+            className="h-px w-full bg-white/15"
+          />
         </div>
       </div>
     </section>

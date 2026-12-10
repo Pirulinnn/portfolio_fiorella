@@ -1,29 +1,132 @@
 "use client";
 
-import React, { useRef } from "react";
-import { ArrowDownRight, Sparkles } from "lucide-react";
+import React, { useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { ArrowDownRight } from "lucide-react";
 import { gsap, useGSAP } from "@/lib/gsap";
-import { HERO_MEDIA_PLACEHOLDER } from "@/data/placeholders";
-import { PlaceholderMedia } from "@/components/ui/PlaceholderMedia";
+import {
+  HERO_CONTENT,
+  HERO_PHONE_SCREEN,
+  HERO_PORTRAIT_SIZE,
+  HERO_PORTRAIT_URL,
+} from "@/data/content";
+import { AnimatedBrandLogo } from "@/components/brand/AnimatedBrandLogo";
+import { useLenisContext } from "@/components/providers/LenisProvider";
+
+function parsePercent(value: string): number {
+  const num = parseFloat(value);
+  return Number.isFinite(num) ? num : 50;
+}
+
+function parseDegrees(value: string): number {
+  const num = parseFloat(value);
+  return Number.isFinite(num) ? num : 0;
+}
 
 export function HeroPortal() {
   const sectionRef = useRef<HTMLElement | null>(null);
-  const leftWordRef = useRef<HTMLSpanElement | null>(null);
-  const rightWordRef = useRef<HTMLSpanElement | null>(null);
-  const scriptWordRef = useRef<HTMLSpanElement | null>(null);
-  const metaLeftRef = useRef<HTMLDivElement | null>(null);
-  const metaRightRef = useRef<HTMLDivElement | null>(null);
-  const portalWrapRef = useRef<HTMLDivElement | null>(null);
-  const portalInnerRef = useRef<HTMLDivElement | null>(null);
-  const frameChromeRef = useRef<HTMLDivElement | null>(null);
-  const shadowGuideRef = useRef<HTMLDivElement | null>(null);
+  const bgLineTopRef = useRef<HTMLSpanElement | null>(null);
+  const bgLineBottomRef = useRef<HTMLSpanElement | null>(null);
+  const subjectRef = useRef<HTMLDivElement | null>(null);
+  const phoneScreenRef = useRef<HTMLDivElement | null>(null);
+  const floatingLogoWrapRef = useRef<HTMLDivElement | null>(null);
+  const floatingLogoInnerRef = useRef<HTMLDivElement | null>(null);
+  const editorialLayerRef = useRef<HTMLDivElement | null>(null);
+  const transitionSealRef = useRef<HTMLDivElement | null>(null);
 
+  const { isPreloaderDone } = useLenisContext();
+  const [imgFailed, setImgFailed] = useState(false);
+
+  const quoteWords = useMemo(() => HERO_CONTENT.quote.split(" "), []);
+
+  // Centro calculado y ángulo exacto de HERO_PHONE_SCREEN
+  const screenCenter = useMemo(() => {
+    const cx =
+      parsePercent(HERO_PHONE_SCREEN.left) +
+      parsePercent(HERO_PHONE_SCREEN.width) / 2;
+    const cy =
+      parsePercent(HERO_PHONE_SCREEN.top) +
+      parsePercent(HERO_PHONE_SCREEN.height) / 2;
+    const rotateDeg = parseDegrees(HERO_PHONE_SCREEN.rotate);
+    return {
+      cx,
+      cy,
+      rotateDeg,
+      counterRotate: -rotateDeg,
+      origin: `${cx.toFixed(2)}% ${cy.toFixed(2)}%`,
+    };
+  }, []);
+
+  const showPhoto = Boolean(HERO_PORTRAIT_URL) && !imgFailed;
+
+  // Entrada progresiva palabra por palabra al finalizar el Preloader
+  useGSAP(
+    () => {
+      if (!editorialLayerRef.current) return;
+
+      const words = gsap.utils.toArray<HTMLElement>(
+        "[data-hero-word]",
+        editorialLayerRef.current
+      );
+      const signature = editorialLayerRef.current.querySelector(
+        "[data-hero-signature]"
+      );
+      const hint = editorialLayerRef.current.querySelector("[data-hero-hint]");
+
+      if (!isPreloaderDone) {
+        gsap.set(words, { yPercent: 110, opacity: 0 });
+        if (signature) gsap.set(signature, { y: 24, opacity: 0 });
+        if (hint) gsap.set(hint, { y: 16, opacity: 0 });
+        return;
+      }
+
+      const introTl = gsap.timeline();
+      if (signature) {
+        introTl.to(signature, {
+          y: 0,
+          opacity: 1,
+          duration: 0.75,
+          ease: "power3.out",
+        });
+      }
+      introTl.to(
+        words,
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.6,
+          stagger: 0.032,
+          ease: "power3.out",
+        },
+        "-=0.45"
+      );
+      if (hint) {
+        introTl.to(
+          hint,
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.5,
+            ease: "power2.out",
+          },
+          "-=0.35"
+        );
+      }
+    },
+    { scope: sectionRef, dependencies: [isPreloaderDone] }
+  );
+
+  // Coreografía de Scroll (Pin + Scrub) con capa vectorial desacoplada de alta nitidez
   useGSAP(
     () => {
       const section = sectionRef.current;
-      const portalWrap = portalWrapRef.current;
-      const portalInner = portalInnerRef.current;
-      if (!section || !portalWrap || !portalInner) return;
+      const subject = subjectRef.current;
+      const phoneScreen = phoneScreenRef.current;
+      const floatingLogo = floatingLogoWrapRef.current;
+      const floatingLogoInner = floatingLogoInnerRef.current;
+      if (!section || !subject || !phoneScreen || !floatingLogo || !floatingLogoInner) {
+        return;
+      }
 
       const mm = gsap.matchMedia();
 
@@ -38,222 +141,339 @@ export function HeroPortal() {
             isMobile: boolean;
           };
 
-          const initialClip = isDesktop
-            ? "inset(18% 35% 11% 35% round 28px)"
-            : "inset(25% 12% 16% 12% round 24px)";
+          // El SVG se renderiza a ancho nativo grande (1600px desktop / 900px móvil)
+          // y se reduce con scale inicial (~0.04) para crecer hacia ~1.0 sin estirar
+          // jamás una textura pequeña.
+          const baseLogoWidth = isDesktop ? 1600 : 900;
+          gsap.set(floatingLogo, {
+            width: baseLogoWidth,
+            xPercent: -50,
+            yPercent: -50,
+            transformOrigin: "50% 50%",
+          });
+          gsap.set(floatingLogoInner, { opacity: 1, scale: 1 });
 
-          gsap.set(portalWrap, { clipPath: initialClip });
-          gsap.set(portalInner, { scale: 1 });
+          gsap.set(subject, {
+            transformOrigin: screenCenter.origin,
+            x: 0,
+            y: 0,
+            scale: 1,
+            rotate: 0,
+          });
+          gsap.set(transitionSealRef.current, { opacity: 0 });
+
+          // Métricas exactas respecto a la sección para sincronizar Foto + Logo 1:1
+          const computeMetrics = () => {
+            const sectionRect = section.getBoundingClientRect();
+            const subjectRect = subject.getBoundingClientRect();
+
+            const startX =
+              subjectRect.left -
+              sectionRect.left +
+              (subjectRect.width * screenCenter.cx) / 100;
+            const startY =
+              subjectRect.top -
+              sectionRect.top +
+              (subjectRect.height * screenCenter.cy) / 100;
+
+            const screenW = Math.max(
+              24,
+              (subjectRect.width * parsePercent(HERO_PHONE_SCREEN.width)) / 100
+            );
+            const screenH = Math.max(
+              40,
+              (subjectRect.height * parsePercent(HERO_PHONE_SCREEN.height)) / 100
+            );
+
+            const endX = sectionRect.width / 2;
+            const endY = sectionRect.height / 2;
+
+            const scaleX = sectionRect.width / screenW;
+            const scaleY = sectionRect.height / screenH;
+            const targetScale = Math.max(10, Math.max(scaleX, scaleY) * 1.45);
+
+            const logoStartScale = (screenW * 0.86) / baseLogoWidth;
+            const logoEndScale = (screenW * 0.86 * targetScale) / baseLogoWidth;
+
+            return {
+              startX,
+              startY,
+              endX,
+              endY,
+              dx: endX - startX,
+              dy: endY - startY,
+              targetScale,
+              logoStartScale,
+              logoEndScale,
+            };
+          };
 
           const tl = gsap.timeline({
             scrollTrigger: {
               trigger: section,
               start: "top top",
-              end: isDesktop ? "+=145%" : "+=115%",
+              end: isDesktop ? "+=150%" : "+=110%",
               pin: true,
-              scrub: 0.7,
+              scrub: 0.8,
               anticipatePin: 1,
+              invalidateOnRefresh: true,
             },
           });
 
-          // 1. Parallax lateral de letras gigantes
+          // 1. 0% -> 35%: COMMUNITY y MANAGER se separan suavemente y Capa 4 sube y desvanece
           tl.to(
-            leftWordRef.current,
+            bgLineTopRef.current,
             {
-              xPercent: isDesktop ? -42 : -25,
-              opacity: 0.15,
-              ease: "none",
+              xPercent: -8,
+              y: -26,
+              opacity: 0,
+              ease: "power2.inOut",
+              duration: 0.35,
             },
             0
           )
             .to(
-              rightWordRef.current,
+              bgLineBottomRef.current,
               {
-                xPercent: isDesktop ? 42 : 25,
-                opacity: 0.15,
-                ease: "none",
-              },
-              0
-            )
-            .to(
-              scriptWordRef.current,
-              {
-                y: -60,
+                xPercent: 8,
+                y: -18,
                 opacity: 0,
-                ease: "none",
-              },
-              0
-            )
-            .to(
-              [metaLeftRef.current, metaRightRef.current],
-              {
-                y: 36,
-                opacity: 0,
-                ease: "none",
-              },
-              0
-            )
-            .to(
-              shadowGuideRef.current,
-              {
-                opacity: 0,
-                scale: 1.08,
-                duration: 0.25,
-                ease: "none",
-              },
-              0
-            )
-            // 2. Expansión del Portal hacia el 100% del viewport
-            .to(
-              portalWrap,
-              {
-                clipPath: "inset(0% 0% 0% 0% round 0px)",
                 ease: "power2.inOut",
-                duration: 0.85,
-              },
-              0
-            )
-            // 3. Zoom progresivo hacia la lente
-            .to(
-              portalInner,
-              {
-                scale: 1.12,
-                ease: "power1.inOut",
-                duration: 1,
-              },
-              0
-            )
-            .to(
-              frameChromeRef.current,
-              {
-                opacity: 0,
                 duration: 0.35,
-                ease: "none",
               },
-              0.45
+              0
+            )
+            .to(
+              editorialLayerRef.current,
+              {
+                y: -52,
+                opacity: 0,
+                ease: "power2.in",
+                duration: 0.35,
+              },
+              0
             );
+
+          // 2. 20% -> 100%: Zoom de Capa 3 (Foto + pantalla sólida #160213)
+          tl.to(
+            subject,
+            {
+              x: () => computeMetrics().dx,
+              y: () => computeMetrics().dy,
+              scale: () => computeMetrics().targetScale,
+              rotate: screenCenter.counterRotate,
+              ease: "power2.inOut",
+              duration: 0.8,
+            },
+            0.2
+          );
+
+          // 2B. Capa vectorial independiente sincronizada 1:1 sin estiramiento borroso
+          tl.fromTo(
+            floatingLogo,
+            {
+              autoAlpha: 1,
+              x: () => computeMetrics().startX,
+              y: () => computeMetrics().startY,
+              scale: () => computeMetrics().logoStartScale,
+              rotation: screenCenter.rotateDeg,
+            },
+            {
+              autoAlpha: 1,
+              x: () => computeMetrics().endX,
+              y: () => computeMetrics().endY,
+              scale: () => computeMetrics().logoEndScale,
+              rotation: 0,
+              ease: "power2.inOut",
+              duration: 0.8,
+            },
+            0.2
+          );
+
+          // 3. Al atravesar el logotipo, se disuelve limpiamente en #160213 hacia Sección 2
+          tl.to(
+            floatingLogoInner,
+            {
+              opacity: 0,
+              scale: 1.08,
+              ease: "power2.in",
+              duration: 0.16,
+            },
+            0.8
+          ).to(
+            transitionSealRef.current,
+            {
+              opacity: 1,
+              ease: "power1.in",
+              duration: 0.14,
+            },
+            0.86
+          );
         }
       );
 
       return () => mm.revert();
     },
-    { scope: sectionRef }
+    { scope: sectionRef, dependencies: [screenCenter] }
   );
 
   return (
     <section
       ref={sectionRef}
       id="hero"
-      className="relative flex h-screen min-h-[680px] w-full items-center justify-center overflow-hidden bg-white pt-20"
+      className="relative flex h-[100svh] min-h-[560px] w-full items-end justify-center overflow-hidden bg-white sm:min-h-[640px]"
     >
-      {/* Aura radial rosa pastel luminoso (#F7D1E6 -> #FFFFFF) */}
+      {/* Capa 1 — Fondo Atmosférico (z-0) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 z-0"
         style={{
           background:
-            "radial-gradient(circle at 50% 54%, #F7D1E6 0%, rgba(247, 209, 230, 0.42) 34%, rgba(255, 255, 255, 0) 70%)",
+            "linear-gradient(to top, rgba(87, 9, 76, 0.35) 0%, rgba(87, 9, 76, 0.08) 45%, #FFFFFF 80%)",
         }}
       />
 
-      {/* Composición tipográfica gigante de fondo */}
-      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-col items-center justify-center px-4 sm:px-8">
-        <div className="relative flex w-full flex-col items-center">
-          <span
-            ref={scriptWordRef}
-            className="font-script pointer-events-none relative z-20 -mb-4 text-5xl text-[#57094C] sm:-mb-7 sm:text-7xl lg:text-8xl"
-          >
-            Fiorella Giannotto
-          </span>
+      {/* Capa 2 — Tipografía de Fondo gigante detrás de Fiorella (z-10) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-[3%] z-10 flex flex-col items-center overflow-hidden px-2 select-none sm:top-[2%]"
+      >
+        <span
+          ref={bgLineTopRef}
+          className="font-display block w-full text-center text-[clamp(3.2rem,16.5vw,14rem)] leading-[0.83] tracking-[-0.02em] text-[#57094C] uppercase will-change-transform"
+        >
+          {HERO_CONTENT.backgroundLines[0]}
+        </span>
+        <span
+          ref={bgLineBottomRef}
+          className="font-display block w-full text-center text-[clamp(3.4rem,17.5vw,15rem)] leading-[0.83] tracking-[-0.02em] text-[#57094C] uppercase will-change-transform"
+        >
+          {HERO_CONTENT.backgroundLines[1]}
+        </span>
+      </div>
 
-          <h1
-            aria-label="Fiorella Giannotto - Social Media Portafolio"
-            className="font-display pointer-events-none flex w-full items-center justify-between gap-4 text-[18vw] leading-[0.86] tracking-tight text-[#57094C] uppercase select-none sm:text-[14vw] lg:text-[168px]"
+      {/* Capa 3 — Sujeto Central + Base de Pantalla Oscura (z-20) */}
+      <div
+        ref={subjectRef}
+        className="relative z-20 mx-auto shrink-0 will-change-transform"
+        style={{
+          aspectRatio: `${HERO_PORTRAIT_SIZE.width} / ${HERO_PORTRAIT_SIZE.height}`,
+          width: `min(94vw, calc(84svh * ${HERO_PORTRAIT_SIZE.width} / ${HERO_PORTRAIT_SIZE.height}), 690px)`,
+        }}
+      >
+        {showPhoto && HERO_PORTRAIT_URL ? (
+          <Image
+            src={HERO_PORTRAIT_URL}
+            alt="Fiorella Giannotto sosteniendo un smartphone con su marca personal"
+            width={HERO_PORTRAIT_SIZE.width}
+            height={HERO_PORTRAIT_SIZE.height}
+            priority
+            onError={() => setImgFailed(true)}
+            className="pointer-events-none h-full w-full object-contain object-bottom select-none"
+          />
+        ) : (
+          <div
+            aria-label="Placeholder retrato de Fiorella Giannotto"
+            className="relative flex h-full w-full flex-col items-center justify-end overflow-hidden rounded-t-[44px] border border-[#57094C]/15 bg-gradient-to-b from-[#F5EAF3]/75 via-[#F5EAF3]/45 to-[#57094C]/25"
           >
-            <span ref={leftWordRef} className="inline-block will-change-transform">
-              SOCIAL
-            </span>
-            <span
-              ref={rightWordRef}
-              className="inline-block text-right will-change-transform"
-            >
-              MEDIA
-            </span>
-          </h1>
+            <div className="mb-[26%] flex flex-col items-center text-center opacity-75">
+              <div className="h-24 w-24 rounded-full bg-[#57094C]/20" />
+              <div className="mt-4 h-44 w-56 rounded-t-[72px] bg-[#57094C]/18" />
+              <span className="mt-3 rounded-full bg-[#57094C] px-3 py-1 text-[10px] font-bold tracking-[0.18em] text-[#F0CA63] uppercase">
+                Foto Hero Pendiente
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Base sólida oscura de la pantalla del smartphone (calibrada en content.ts) */}
+        <div
+          ref={phoneScreenRef}
+          data-cursor="reel"
+          data-cursor-text="EXPLORAR"
+          className="absolute overflow-hidden bg-[#160213] ring-1 ring-[#57094C]/80"
+          style={{
+            top: HERO_PHONE_SCREEN.top,
+            left: HERO_PHONE_SCREEN.left,
+            width: HERO_PHONE_SCREEN.width,
+            height: HERO_PHONE_SCREEN.height,
+            transform: `rotate(${HERO_PHONE_SCREEN.rotate})`,
+            borderRadius: HERO_PHONE_SCREEN.radius,
+          }}
+        >
+          {/* Notch superior discreto */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[3.5%] left-1/2 h-[3.5%] w-[42%] -translate-x-1/2 rounded-full bg-[#090108]"
+          />
         </div>
       </div>
 
-      {/* Guía de sombra exterior para el estado inicial del portal */}
+      {/* Capa 3B — Monograma FG Vectorial Independiente a Resolución Nativa Alta (z-[25]) */}
       <div
-        ref={shadowGuideRef}
+        ref={floatingLogoWrapRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-[12%] top-[25%] bottom-[16%] z-10 rounded-[24px] shadow-[0_30px_90px_rgba(87,9,76,0.22)] md:inset-x-[35%] md:top-[18%] md:bottom-[11%] md:rounded-[28px]"
-      />
-
-      {/* Contenedor Portal en primer plano: se expande con clip-path hasta 100% viewport */}
-      <div
-        ref={portalWrapRef}
-        data-cursor="reel"
-        data-cursor-text="EXPLORAR"
-        className="absolute inset-0 z-20 overflow-hidden will-change-[clip-path]"
+        className="pointer-events-none invisible absolute top-0 left-0 z-[25] opacity-0 will-change-transform"
       >
         <div
-          ref={portalInnerRef}
-          className="relative flex h-full w-full items-center justify-center bg-[#FAF7FA] will-change-transform"
+          ref={floatingLogoInnerRef}
+          className="flex w-full items-center justify-center will-change-transform"
         >
-          <PlaceholderMedia
-            slot={HERO_MEDIA_PLACEHOLDER}
-            variant="portal"
-            className="h-full w-full !aspect-auto"
-          />
+          <AnimatedBrandLogo mode="static" className="w-full" />
+        </div>
+      </div>
 
-          {/* Detalles de marco dispositivo que se desvanecen al hacer zoom */}
-          <div
-            ref={frameChromeRef}
-            className="pointer-events-none absolute inset-0 flex flex-col justify-between p-6 md:inset-x-[35%] md:top-[18%] md:bottom-[11%] md:p-5"
+      {/* Capa 4 — Tipografía Editorial Progresiva (z-30) */}
+      <div
+        ref={editorialLayerRef}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center px-4 pt-12 pb-5 text-center sm:px-8 sm:pt-20 sm:pb-10"
+        style={{
+          background:
+            "linear-gradient(to top, rgba(22, 2, 19, 0.84) 0%, rgba(87, 9, 76, 0.48) 58%, rgba(87, 9, 76, 0) 100%)",
+        }}
+      >
+        <div className="mx-auto flex max-w-3xl flex-col items-center">
+          <h1
+            data-hero-signature
+            className="font-script text-[clamp(2.35rem,10vw,4.5rem)] leading-none text-[#F0CA63] drop-shadow-[0_4px_18px_rgba(22,2,19,0.75)]"
           >
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0CA63] px-3 py-1 text-[10px] font-bold tracking-[0.2em] text-[#57094C] uppercase shadow-xs">
-                <Sparkles className="h-3 w-3" />
-                Portal Demo
-              </span>
-              <span className="h-2.5 w-14 rounded-full bg-[#57094C]/20" />
-            </div>
+            {HERO_CONTENT.signature}
+          </h1>
 
-            <div className="rounded-2xl border border-[#57094C]/15 bg-white/80 p-3.5 backdrop-blur-md">
-              <p className="text-[10px] font-bold tracking-[0.2em] text-[#57094C]/70 uppercase">
-                Hero Interactivo
-              </p>
-              <p className="mt-0.5 text-xs font-semibold text-[#57094C]">
-                Haz scroll para activar la expansión del portal
-              </p>
-            </div>
+          <p className="mt-2.5 max-w-2xl text-[13px] leading-snug font-medium text-white drop-shadow-[0_2px_10px_rgba(22,2,19,0.7)] sm:mt-4 sm:text-base sm:leading-relaxed lg:text-lg">
+            {quoteWords.map((word, index) => (
+              <span
+                key={`${word}-${index}`}
+                className="mr-[0.3em] inline-block overflow-hidden align-bottom"
+              >
+                <span
+                  data-hero-word
+                  className="inline-block will-change-transform"
+                >
+                  {word}
+                </span>
+              </span>
+            ))}
+          </p>
+
+          <div
+            data-hero-hint
+            className="mt-3.5 inline-flex items-center gap-2 rounded-full border border-[#F0CA63]/45 bg-[#160213]/65 px-4 py-1.5 backdrop-blur-xs sm:mt-5"
+          >
+            <span className="text-[10px] font-bold tracking-[0.24em] text-[#F0CA63] uppercase">
+              {HERO_CONTENT.scrollHint}
+            </span>
+            <ArrowDownRight className="h-3.5 w-3.5 text-[#F0CA63]" />
           </div>
         </div>
       </div>
 
-      {/* Micro-copy lateral inferior del Hero */}
+      {/* Sello final de transición continua hacia el fondo #160213 de Sección 2 */}
       <div
-        ref={metaLeftRef}
-        className="pointer-events-none absolute bottom-7 left-5 z-30 hidden max-w-[26ch] md:block lg:left-10"
-      >
-        <p className="text-xs leading-relaxed font-medium text-[#57094C]/80">
-          Estrategia editorial, contenido vertical y dirección estética diseñada
-          para conectar marcas con comunidades reales.
-        </p>
-      </div>
-
-      <div
-        ref={metaRightRef}
-        className="pointer-events-none absolute right-5 bottom-7 z-30 hidden items-center gap-2 md:flex lg:right-10"
-      >
-        <span className="text-[11px] font-bold tracking-[0.24em] text-[#57094C] uppercase">
-          Scroll
-        </span>
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F0CA63] text-[#57094C]">
-          <ArrowDownRight className="h-4 w-4" />
-        </span>
-      </div>
+        ref={transitionSealRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-30 bg-[#160213]"
+      />
     </section>
   );
 }

@@ -14,12 +14,16 @@ import { gsap, ScrollTrigger } from "@/lib/gsap";
 interface LenisContextValue {
   isPreloaderDone: boolean;
   completePreloader: () => void;
+  stopLenis: () => void;
+  startLenis: () => void;
   scrollTo: (target: string | number | HTMLElement, offset?: number) => void;
 }
 
 const LenisContext = createContext<LenisContextValue>({
   isPreloaderDone: false,
   completePreloader: () => {},
+  stopLenis: () => {},
+  startLenis: () => {},
   scrollTo: () => {},
 });
 
@@ -61,7 +65,30 @@ export function LenisProvider({ children }: { children: React.ReactNode }) {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
+    // Sincronizar ScrollTrigger cuando cambia la altura real del documento (imágenes/videos/fuentes)
+    let lastHeight = document.body.scrollHeight;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const resizeObserver = new ResizeObserver(() => {
+      const nextHeight = document.body.scrollHeight;
+      if (Math.abs(nextHeight - lastHeight) > 8) {
+        lastHeight = nextHeight;
+        if (refreshTimer) clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          ScrollTrigger.refresh();
+        }, 220);
+      }
+    });
+    resizeObserver.observe(document.body);
+
+    const onWindowLoad = () => {
+      ScrollTrigger.refresh();
+    };
+    window.addEventListener("load", onWindowLoad);
+
     return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      resizeObserver.disconnect();
+      window.removeEventListener("load", onWindowLoad);
       gsap.ticker.remove(tick);
       lenis.off("scroll", onScroll);
       lenis.destroy();
@@ -70,23 +97,35 @@ export function LenisProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const completePreloader = useCallback(() => {
-    setIsPreloaderDone(true);
+  const stopLenis = useCallback(() => {
+    document.documentElement.classList.add("lenis-stopped");
+    if (lenisRef.current) {
+      lenisRef.current.stop();
+    }
+  }, []);
+
+  const startLenis = useCallback(() => {
     document.documentElement.classList.remove("lenis-stopped");
     if (lenisRef.current) {
       lenisRef.current.start();
     }
+  }, []);
+
+  const completePreloader = useCallback(() => {
+    setIsPreloaderDone(true);
+    startLenis();
     requestAnimationFrame(() => {
       ScrollTrigger.refresh();
     });
-  }, []);
+  }, [startLenis]);
 
   const scrollTo = useCallback(
     (target: string | number | HTMLElement, offset = 0) => {
       if (lenisRef.current) {
         lenisRef.current.scrollTo(target, {
           offset,
-          duration: 1.25,
+          duration: 1.3,
+          force: true,
           easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
         });
         return;
@@ -101,7 +140,7 @@ export function LenisProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <LenisContext.Provider
-      value={{ isPreloaderDone, completePreloader, scrollTo }}
+      value={{ isPreloaderDone, completePreloader, stopLenis, startLenis, scrollTo }}
     >
       {children}
     </LenisContext.Provider>

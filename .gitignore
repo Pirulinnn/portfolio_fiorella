@@ -40,3 +40,10 @@ next-env.d.ts
 
 # Local design references (not for deployment/bundling)
 /referencias/
+
+# Fotos sincronizadas automáticamente desde src/assets/photos_fiorella
+/public/photos_fiorella/
+
+# Videos originales pesados (.MOV); en Git se publican los .mp4 comprimidos en public/video_fiorella/
+/src/assets/video_fiorella/*.MOV
+/src/assets/video_fiorella/*.mov

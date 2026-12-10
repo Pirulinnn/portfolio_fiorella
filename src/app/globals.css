@@ -8,12 +8,15 @@
   --color-brand-aura: #F7D1E6;
 
   --font-display: var(--font-anton), "Anton", Impact, sans-serif;
+  --font-menu-serif: var(--font-menu-serif), "Cormorant Garamond", Georgia, serif;
   --font-script: var(--font-great-vibes), "Great Vibes", cursive;
   --font-sans: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
 @layer base {
   html {
+    overflow-x: clip;
+    max-width: 100%;
     background-color: #ffffff;
     color: #57094C;
     font-family: var(--font-sans);
@@ -22,7 +25,8 @@
   }
 
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
+    max-width: 100%;
     background-color: #ffffff;
     color: #57094C;
   }
@@ -40,18 +44,36 @@
     overscroll-behavior: contain;
   }
 
-  .lenis.lenis-stopped {
-    overflow: hidden;
+  .lenis.lenis-stopped,
+  .lenis.lenis-stopped body,
+  html.lenis-stopped,
+  html.lenis-stopped body {
+    overflow: hidden !important;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
-@media (pointer: fine) {
+@media (pointer: fine) and (hover: hover) {
   html.has-custom-cursor,
   html.has-custom-cursor body,
   html.has-custom-cursor a,
   html.has-custom-cursor button,
   html.has-custom-cursor [role="button"] {
     cursor: none !important;
+  }
+}
+
+@media (pointer: coarse), (hover: none) {
+  .custom-cursor-root {
+    display: none !important;
   }
 }
 

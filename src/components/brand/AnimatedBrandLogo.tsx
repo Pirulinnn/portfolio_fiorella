@@ -4,7 +4,8 @@ import React, { useId, useRef } from "react";
 import { gsap, useGSAP } from "@/lib/gsap";
 
 interface AnimatedBrandLogoProps {
-  mode: "preloader" | "footer";
+  /** "static": se renderiza ya dibujado, sin animación (p. ej. pantalla del teléfono del Hero). */
+  mode: "preloader" | "footer" | "static";
   onComplete?: () => void;
   className?: string;
 }
@@ -26,7 +27,7 @@ export function AnimatedBrandLogo({
   useGSAP(
     () => {
       const container = containerRef.current;
-      if (!container) return;
+      if (!container || mode === "static") return;
 
       const drawPaths = gsap.utils.toArray<SVGGeometryElement>(
         "[data-fg-stroke]",
@@ -74,7 +75,7 @@ export function AnimatedBrandLogo({
           ? {
               scrollTrigger: {
                 trigger: container,
-                start: "top 82%",
+                start: "top 88%",
                 once: true,
               },
             }
@@ -87,9 +88,9 @@ export function AnimatedBrandLogo({
       // 1. Trazado caligráfico progresivo de "F" y "G"
       tl.to(drawPaths, {
         strokeDashoffset: 0,
-        duration: mode === "preloader" ? 1.25 : 1.05,
+        duration: mode === "preloader" ? 1.25 : 1.4,
         stagger: 0.14,
-        ease: "power2.inOut",
+        ease: mode === "preloader" ? "power2.inOut" : "power2.out",
       });
 
       // 2. Líneas paralelas del emblema

@@ -23,39 +23,44 @@ export function MagneticElement({
     () => {
       const el = rootRef.current;
       if (!el) return;
-      if (window.matchMedia("(pointer: coarse)").matches) return;
 
-      const xTo = gsap.quickTo(el, "x", {
-        duration: 0.45,
-        ease: "power3.out",
+      const mm = gsap.matchMedia();
+
+      mm.add("(pointer: fine) and (hover: hover)", () => {
+        const xTo = gsap.quickTo(el, "x", {
+          duration: 0.45,
+          ease: "power3.out",
+        });
+        const yTo = gsap.quickTo(el, "y", {
+          duration: 0.45,
+          ease: "power3.out",
+        });
+
+        const handleMove = (e: MouseEvent) => {
+          const rect = el.getBoundingClientRect();
+          const relX = e.clientX - (rect.left + rect.width / 2);
+          const relY = e.clientY - (rect.top + rect.height / 2);
+          xTo(relX * strength);
+          yTo(relY * strength);
+        };
+
+        const handleLeave = () => {
+          xTo(0);
+          yTo(0);
+        };
+
+        el.addEventListener("mousemove", handleMove);
+        el.addEventListener("mouseleave", handleLeave);
+
+        return () => {
+          el.removeEventListener("mousemove", handleMove);
+          el.removeEventListener("mouseleave", handleLeave);
+        };
       });
-      const yTo = gsap.quickTo(el, "y", {
-        duration: 0.45,
-        ease: "power3.out",
-      });
 
-      const handleMove = (e: MouseEvent) => {
-        const rect = el.getBoundingClientRect();
-        const relX = e.clientX - (rect.left + rect.width / 2);
-        const relY = e.clientY - (rect.top + rect.height / 2);
-        xTo(relX * strength);
-        yTo(relY * strength);
-      };
-
-      const handleLeave = () => {
-        xTo(0);
-        yTo(0);
-      };
-
-      el.addEventListener("mousemove", handleMove);
-      el.addEventListener("mouseleave", handleLeave);
-
-      return () => {
-        el.removeEventListener("mousemove", handleMove);
-        el.removeEventListener("mouseleave", handleLeave);
-      };
+      return () => mm.revert();
     },
-    { scope: rootRef }
+    { scope: rootRef, dependencies: [strength] }
   );
 
   return (
