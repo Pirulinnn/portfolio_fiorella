@@ -31,6 +31,7 @@ export function HeroPortal() {
   const phoneScreenRef = useRef<HTMLDivElement | null>(null);
   const floatingLogoWrapRef = useRef<HTMLDivElement | null>(null);
   const floatingLogoInnerRef = useRef<HTMLDivElement | null>(null);
+  const editorialScrimRef = useRef<HTMLDivElement | null>(null);
   const editorialLayerRef = useRef<HTMLDivElement | null>(null);
   const transitionSealRef = useRef<HTMLDivElement | null>(null);
 
@@ -145,51 +146,34 @@ export function HeroPortal() {
           // y se reduce con scale inicial (~0.04) para crecer hacia ~1.0 sin estirar
           // jamás una textura pequeña.
           const baseLogoWidth = isDesktop ? 1600 : 900;
-          gsap.set(floatingLogo, {
-            width: baseLogoWidth,
-            xPercent: -50,
-            yPercent: -50,
-            transformOrigin: "50% 50%",
-          });
-          gsap.set(floatingLogoInner, { opacity: 1, scale: 1 });
 
-          gsap.set(subject, {
-            transformOrigin: screenCenter.origin,
-            x: 0,
-            y: 0,
-            scale: 1,
-            rotate: 0,
-          });
-          gsap.set(transitionSealRef.current, { opacity: 0 });
-
-          // Métricas exactas respecto a la sección para sincronizar Foto + Logo 1:1
+          // Métricas invariantes a transformaciones CSS (offset*/client*) para que
+          // cualquier ScrollTrigger.refresh() calcule coordenadas exactas incluso en zoom.
           const computeMetrics = () => {
-            const sectionRect = section.getBoundingClientRect();
-            const subjectRect = subject.getBoundingClientRect();
+            const sectionW = section.clientWidth || window.innerWidth;
+            const sectionH = section.clientHeight || window.innerHeight;
+            const subjW = subject.offsetWidth;
+            const subjH = subject.offsetHeight;
+            const subjLeft = subject.offsetLeft;
+            const subjTop = subject.offsetTop;
 
-            const startX =
-              subjectRect.left -
-              sectionRect.left +
-              (subjectRect.width * screenCenter.cx) / 100;
-            const startY =
-              subjectRect.top -
-              sectionRect.top +
-              (subjectRect.height * screenCenter.cy) / 100;
+            const startX = subjLeft + (subjW * screenCenter.cx) / 100;
+            const startY = subjTop + (subjH * screenCenter.cy) / 100;
 
             const screenW = Math.max(
               24,
-              (subjectRect.width * parsePercent(HERO_PHONE_SCREEN.width)) / 100
+              (subjW * parsePercent(HERO_PHONE_SCREEN.width)) / 100
             );
             const screenH = Math.max(
               40,
-              (subjectRect.height * parsePercent(HERO_PHONE_SCREEN.height)) / 100
+              (subjH * parsePercent(HERO_PHONE_SCREEN.height)) / 100
             );
 
-            const endX = sectionRect.width / 2;
-            const endY = sectionRect.height / 2;
+            const endX = sectionW / 2;
+            const endY = sectionH / 2;
 
-            const scaleX = sectionRect.width / screenW;
-            const scaleY = sectionRect.height / screenH;
+            const scaleX = sectionW / screenW;
+            const scaleY = sectionH / screenH;
             const targetScale = Math.max(10, Math.max(scaleX, scaleY) * 1.45);
 
             const logoStartScale = (screenW * 0.86) / baseLogoWidth;
@@ -208,27 +192,66 @@ export function HeroPortal() {
             };
           };
 
+          // Ubica el monograma exactamente sobre la pantalla del smartphone antes del
+          // primer frame y antes de cada recalibración de ScrollTrigger (evita que
+          // aparezca en la esquina superior izquierda al cerrarse el Preloader).
+          const syncLogoStart = () => {
+            const m = computeMetrics();
+            gsap.set(floatingLogo, {
+              width: baseLogoWidth,
+              xPercent: -50,
+              yPercent: -50,
+              transformOrigin: "50% 50%",
+              x: m.startX,
+              y: m.startY,
+              scale: m.logoStartScale,
+              rotation: screenCenter.rotateDeg,
+              autoAlpha: 1,
+            });
+          };
+
+          gsap.set(floatingLogoInner, { opacity: 1, scale: 1 });
+          gsap.set(subject, {
+            transformOrigin: screenCenter.origin,
+            x: 0,
+            y: 0,
+            scale: 1,
+            rotate: 0,
+          });
+          gsap.set(editorialScrimRef.current, { opacity: 1 });
+          gsap.set(transitionSealRef.current, { opacity: 0 });
+          syncLogoStart();
+
           const tl = gsap.timeline({
             scrollTrigger: {
               trigger: section,
               start: "top top",
-              end: isDesktop ? "+=150%" : "+=110%",
+              end: isDesktop ? "+=150%" : "+=115%",
               pin: true,
               scrub: 0.8,
               anticipatePin: 1,
               invalidateOnRefresh: true,
+              onRefreshInit: () => {
+                syncLogoStart();
+              },
+              onRefresh: (self) => {
+                if (self.progress === 0) {
+                  syncLogoStart();
+                }
+              },
             },
           });
 
-          // 1. 0% -> 35%: COMMUNITY y MANAGER se separan suavemente y Capa 4 sube y desvanece
+          // 1. 0% -> 28%: COMMUNITY/MANAGER y textos inferiores se desvanecen; el degradado
+          //    inferior se desvanece en su sitio (y = 0) sin despegarse del borde inferior.
           tl.to(
             bgLineTopRef.current,
             {
               xPercent: -8,
-              y: -26,
+              y: -22,
               opacity: 0,
               ease: "power2.inOut",
-              duration: 0.35,
+              duration: 0.26,
             },
             0
           )
@@ -236,25 +259,34 @@ export function HeroPortal() {
               bgLineBottomRef.current,
               {
                 xPercent: 8,
-                y: -18,
+                y: -14,
                 opacity: 0,
                 ease: "power2.inOut",
-                duration: 0.35,
+                duration: 0.26,
               },
               0
             )
             .to(
               editorialLayerRef.current,
               {
-                y: -52,
+                y: -24,
                 opacity: 0,
                 ease: "power2.in",
-                duration: 0.35,
+                duration: 0.24,
+              },
+              0
+            )
+            .to(
+              editorialScrimRef.current,
+              {
+                opacity: 0,
+                ease: "power2.in",
+                duration: 0.28,
               },
               0
             );
 
-          // 2. 20% -> 100%: Zoom de Capa 3 (Foto + pantalla sólida #160213)
+          // 2. 4% -> 90%: Zoom inmediato y continuo de Capa 3 (Foto + pantalla #160213)
           tl.to(
             subject,
             {
@@ -263,31 +295,23 @@ export function HeroPortal() {
               scale: () => computeMetrics().targetScale,
               rotate: screenCenter.counterRotate,
               ease: "power2.inOut",
-              duration: 0.8,
+              duration: 0.86,
             },
-            0.2
+            0.04
           );
 
-          // 2B. Capa vectorial independiente sincronizada 1:1 sin estiramiento borroso
-          tl.fromTo(
+          // 2B. Capa vectorial independiente sincronizada 1:1 desde su estado inicial fijado
+          tl.to(
             floatingLogo,
             {
-              autoAlpha: 1,
-              x: () => computeMetrics().startX,
-              y: () => computeMetrics().startY,
-              scale: () => computeMetrics().logoStartScale,
-              rotation: screenCenter.rotateDeg,
-            },
-            {
-              autoAlpha: 1,
               x: () => computeMetrics().endX,
               y: () => computeMetrics().endY,
               scale: () => computeMetrics().logoEndScale,
               rotation: 0,
               ease: "power2.inOut",
-              duration: 0.8,
+              duration: 0.86,
             },
-            0.2
+            0.04
           );
 
           // 3. Al atravesar el logotipo, se disuelve limpiamente en #160213 hacia Sección 2
@@ -299,7 +323,7 @@ export function HeroPortal() {
               ease: "power2.in",
               duration: 0.16,
             },
-            0.8
+            0.78
           ).to(
             transitionSealRef.current,
             {
@@ -307,7 +331,7 @@ export function HeroPortal() {
               ease: "power1.in",
               duration: 0.14,
             },
-            0.86
+            0.84
           );
         }
       );
@@ -321,7 +345,7 @@ export function HeroPortal() {
     <section
       ref={sectionRef}
       id="hero"
-      className="relative flex h-[100svh] min-h-[560px] w-full items-end justify-center overflow-hidden bg-white sm:min-h-[640px]"
+      className="relative flex h-[100dvh] min-h-[100svh] w-full items-end justify-center overflow-hidden bg-white"
     >
       {/* Capa 1 — Fondo Atmosférico (z-0) */}
       <div
@@ -423,14 +447,21 @@ export function HeroPortal() {
         </div>
       </div>
 
-      {/* Capa 4 — Tipografía Editorial Progresiva (z-30) */}
+      {/* Capa 4A — Degradado inferior anclado al borde (se desvanece sin subir ni dejar franja clara) */}
       <div
-        ref={editorialLayerRef}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center px-4 pt-12 pb-5 text-center sm:px-8 sm:pt-20 sm:pb-10"
+        ref={editorialScrimRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[28] h-[44%] sm:h-[40%]"
         style={{
           background:
-            "linear-gradient(to top, rgba(22, 2, 19, 0.84) 0%, rgba(87, 9, 76, 0.48) 58%, rgba(87, 9, 76, 0) 100%)",
+            "linear-gradient(to top, rgba(22, 2, 19, 0.84) 0%, rgba(87, 9, 76, 0.48) 55%, rgba(87, 9, 76, 0) 100%)",
         }}
+      />
+
+      {/* Capa 4B — Tipografía Editorial Progresiva (z-30) */}
+      <div
+        ref={editorialLayerRef}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center px-4 pt-8 pb-5 text-center sm:px-8 sm:pt-12 sm:pb-10"
       >
         <div className="mx-auto flex max-w-3xl flex-col items-center">
           <h1

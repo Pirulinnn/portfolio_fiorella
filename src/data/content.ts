@@ -29,20 +29,6 @@ export interface RichTextSegment {
   bold?: boolean;
 }
 
-export type ObjectiveIconKind =
-  | "identity"
-  | "capture"
-  | "loyalty"
-  | "production"
-  | "growth";
-
-export interface StrategicObjective {
-  id: string;
-  title: string;
-  description: string;
-  iconKind: ObjectiveIconKind;
-}
-
 export interface RealizedVideoItem {
   id: string;
   reelCode: string;
@@ -87,6 +73,10 @@ export interface PlanTier {
   id: string;
   name: string;
   whatsappPlanName: string;
+  price?: string;
+  pricePeriod?: string;
+  priceNote?: string;
+  ctaLabel?: string;
   targetAudience?: string;
   deliverableBadge: string;
   recommendedLabel?: string;
@@ -98,6 +88,10 @@ export interface PlanTier {
 
 export interface PlanCategoryData {
   key: PlanCategoryKey;
+  anchorId: string;
+  badgeTag: string;
+  shortLabel: string;
+  countLabel: string;
   label: string;
   description: string;
   gridClass: string;
@@ -123,8 +117,12 @@ export const CONTACT_INFO = {
     "https://www.instagram.com/fiorellagiannotto?gwpx=YWZxZXB5bWhxNWd0",
 };
 
-export function buildPlanWhatsAppUrl(planName: string): string {
-  const message = `Hola Fiorella, quiero información sobre el ${planName}`;
+export function buildPlanWhatsAppUrl(
+  planName: string,
+  price?: string
+): string {
+  const priceSuffix = price ? ` (${price}/mes)` : "";
+  const message = `Hola Fiorella, quiero información sobre el ${planName}${priceSuffix}`;
   return `https://wa.me/${CONTACT_INFO.whatsappNumber}?text=${encodeURIComponent(
     message
   )}`;
@@ -288,47 +286,6 @@ export const FOCUS_CONTENT = {
       { text: "resultados medibles.", bold: true },
     ] satisfies RichTextSegment[],
   },
-  objectivesHeader: {
-    displayBase: "MIS OBJETIVOS",
-    scriptOverlay: "Estratégicos",
-  },
-  objectives: [
-    {
-      id: "obj-identidad",
-      title: "Identidad Coherente",
-      description:
-        "Proyectar una identidad visual y verbal coherente, elegante y profesional en todas las redes sociales que transmita confianza, cercanía y creatividad.",
-      iconKind: "identity",
-    },
-    {
-      id: "obj-captacion",
-      title: "Captación Estratégica",
-      description:
-        "Atraer y captar nuevos clientes demostrando el valor de la planificación estratégica y el contenido auténtico frente a la improvisación digital.",
-      iconKind: "capture",
-    },
-    {
-      id: "obj-fidelizacion",
-      title: "Fidelización de Marcas",
-      description:
-        "Fidelizar a las marcas actuales construyendo relaciones sólidas a largo plazo basadas en la constancia, el orden y resultados medibles.",
-      iconKind: "loyalty",
-    },
-    {
-      id: "obj-produccion",
-      title: "Producción de Alto Impacto",
-      description:
-        "Garantizar piezas visuales y narrativas de alto impacto (especialmente en formatos dinámicos como Reels y Stories) mediante procesos claros de planificación, grabación y redacción.",
-      iconKind: "production",
-    },
-    {
-      id: "obj-crecimiento",
-      title: "Crecimiento y Rentabilidad",
-      description:
-        "Combinar estrategias de crecimiento orgánico con campañas de publicidad paga para maximizar el alcance y la rentabilidad de cada negocio gestionado.",
-      iconKind: "growth",
-    },
-  ] satisfies StrategicObjective[],
 };
 
 export const VIDEOS_SECTION_CONTENT = {
@@ -519,7 +476,8 @@ export const PLANS_SECTION_CONTENT = {
   scriptOverlay: "Estratégicos",
   intro:
     "Gestiono redes sociales de forma ordenada y pensada para conectar. Ofrezco planificación de contenido, estrategia de contenido, grabación y edición de video, además de diseño y desarrollo web, adaptándome a las necesidades de cada marca para crecer y proyectarse en el entorno digital.",
-  ctaLabel: "Consultar cupos y cotizar",
+  ctaLabel: "Consultar cupos y contratar",
+  customQuoteLabel: "Cotización a medida",
   transparencyNotes: {
     availabilityTitle: "Disponibilidad y Cupos Limitados",
     availabilityText:
@@ -533,6 +491,10 @@ export const PLANS_SECTION_CONTENT = {
 export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
   "enfoque-audiovisual": {
     key: "enfoque-audiovisual",
+    anchorId: "planes-audiovisual",
+    badgeTag: "MODALIDAD AUDIOVISUAL",
+    shortLabel: "Enfoque Audiovisual",
+    countLabel: "3 planes",
     label: "Enfoque Audiovisual",
     description:
       "Pensados para marcas que buscan posicionarse, conectar y generar mayor interacción a través del dinamismo y el alcance del video corto.",
@@ -542,9 +504,12 @@ export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
         id: "plan-essential",
         name: "Plan Essential",
         whatsappPlanName: "Plan Essential",
+        price: "105€",
+        pricePeriod: "/ mes",
+        priceNote: "Tasa oficial Euro BCV",
         deliverableBadge: "4 VIDEOS / MES",
         targetAudience:
-          "Emprendimientos o negocios que desean iniciar su posicionamiento digital.",
+          "Ideal para emprendimientos o negocios que desean iniciar su posicionamiento digital.",
         deliverables: [
           { text: "Estrategia inicial para redes sociales" },
           { text: "Planificación mensual de contenido" },
@@ -561,11 +526,14 @@ export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
         id: "plan-strategic",
         name: "Plan Strategic",
         whatsappPlanName: "Plan Strategic",
+        price: "150€",
+        pricePeriod: "/ mes",
+        priceNote: "Tasa oficial Euro BCV",
         deliverableBadge: "6 VIDEOS / MES",
         recommendedLabel: "RECOMENDADO",
         featured: true,
         targetAudience:
-          "Marcas en crecimiento que requieren mayor frecuencia y variedad en sus publicaciones mensuales.",
+          "Pensado para marcas en crecimiento que requieren mayor frecuencia y variedad en sus publicaciones mensuales.",
         deliverables: [
           { text: "Estrategia inicial para redes sociales" },
           { text: "Planificación mensual de contenido" },
@@ -582,9 +550,12 @@ export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
         id: "plan-advance",
         name: "Plan Advance",
         whatsappPlanName: "Plan Advance",
+        price: "200€",
+        pricePeriod: "/ mes",
+        priceNote: "Tasa oficial Euro BCV",
         deliverableBadge: "8 VIDEOS / MES",
         targetAudience:
-          "Marcas consolidadas que buscan un alto volumen de contenido mensual.",
+          "Diseñado para marcas consolidadas que buscan un alto volumen de contenido mensual.",
         deliverables: [
           { text: "Estrategia inicial para redes sociales" },
           { text: "Planificación mensual de contenido" },
@@ -601,7 +572,11 @@ export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
   },
   "planes-integrales": {
     key: "planes-integrales",
-    label: "Planes Integrales",
+    anchorId: "planes-integrales",
+    badgeTag: "VIDEO + PIEZAS GRÁFICAS",
+    shortLabel: "Planes Integrales",
+    countLabel: "2 planes",
+    label: "Planes Integrales (Video + Piezas Gráficas)",
     description:
       "Ideales para negocios que requieren una presencia completa en redes, combinando el impacto del video con carruseles, posts e historias.",
     gridClass: "lg:grid-cols-2 max-w-5xl mx-auto",
@@ -610,9 +585,12 @@ export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
         id: "plan-arranque-digital",
         name: "Arranque Digital",
         whatsappPlanName: "Plan Arranque Digital",
+        price: "150€",
+        pricePeriod: "/ mes",
+        priceNote: "Tasa oficial Euro BCV",
         deliverableBadge: "4 VIDEOS + 2 POSTS + 3 HISTORIAS",
         targetAudience:
-          "Emprendimientos que están comenzando y buscan estructurar su presencia digital.",
+          "Ideal para emprendimientos que están comenzando y buscan estructurar su presencia digital.",
         deliverables: [
           { text: "Estrategia inicial para redes sociales" },
           { text: "Planificación mensual de contenido" },
@@ -631,11 +609,14 @@ export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
         id: "plan-crecimiento-estrategico",
         name: "Crecimiento Estratégico",
         whatsappPlanName: "Plan Crecimiento Estratégico",
+        price: "205€",
+        pricePeriod: "/ mes",
+        priceNote: "Tasa oficial Euro BCV",
         deliverableBadge: "6 VIDEOS + 3 POSTS + 5 HISTORIAS",
         recommendedLabel: "RECOMENDADO",
         featured: true,
         targetAudience:
-          "Proyectos que ya cuentan con presencia y desean fortalecer su vínculo con la audiencia.",
+          "Pensado para proyectos que ya cuentan con presencia y desean fortalecer su vínculo con la audiencia.",
         deliverables: [
           { text: "Planificación y pautas de grabación quincenales" },
           { text: "Gestión básica de comunidad (interacción y respuestas)" },
@@ -650,7 +631,11 @@ export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
   },
   "plan-distancia": {
     key: "plan-distancia",
-    label: "Conexión Sin Fronteras",
+    anchorId: "planes-distancia",
+    badgeTag: "MODALIDAD REMOTA",
+    shortLabel: "A Distancia",
+    countLabel: "1 plan",
+    label: "Plan a Distancia",
     description:
       "Una modalidad diseñada para trabajar a distancia sin importar su ubicación, o para quienes prefieren grabar su propio material con dirección profesional.",
     gridClass: "max-w-5xl mx-auto",
@@ -659,6 +644,8 @@ export const SERVICE_PLANS: Record<PlanCategoryKey, PlanCategoryData> = {
         id: "plan-conexion-sin-fronteras",
         name: "Conexión Sin Fronteras",
         whatsappPlanName: "Plan a Distancia (Conexión Sin Fronteras)",
+        priceNote: "Según alcance y volumen del proyecto",
+        ctaLabel: "Consultar cupos y cotizar",
         subtitleTag: "Plan a Distancia",
         deliverableBadge: "MODALIDAD 100% REMOTA",
         featured: true,
